@@ -31,95 +31,100 @@ function esc(str) {
     .replace(/"/g, "&quot;");
 }
 
-  function showToast(text, { onUndo = null } = {}) {
-    const el = document.createElement("div");
-    el.className = "toast";
+function showToast(text, { onUndo = null } = {}) {
+  const el = document.createElement("div");
+  el.className = "toast";
 
-    const span = document.createElement("span");
-    span.style.flex = "1";
-    span.textContent = text;
-    el.appendChild(span);
+  const span = document.createElement("span");
+  span.style.flex = "1";
+  span.textContent = text;
+  el.appendChild(span);
 
-    if (onUndo) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "toast-undo-btn";
-      btn.textContent = "Отменить";
-      btn.addEventListener("click", () => {
-        onUndo();
-        el.remove();
-      });
-      el.appendChild(btn);
-    }
-
-    toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), onUndo ? 5000 : 2600);
+  if (onUndo) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-undo-btn";
+    btn.textContent = "Отменить";
+    btn.addEventListener("click", () => {
+      onUndo();
+      el.remove();
+    });
+    el.appendChild(btn);
   }
 
-  function openSheet(html, onBind) {
-    sheetContent.innerHTML = html;
-    sheetBackdrop.classList.remove("hidden");
-    sheetBackdrop.setAttribute("aria-hidden", "false");
-    if (onBind) onBind(sheetContent);
+  toastContainer.appendChild(el);
+  setTimeout(() => el.remove(), onUndo ? 5000 : 2600);
+}
+
+function openSheet(html, onBind) {
+  sheetContent.innerHTML = html;
+  sheetBackdrop.classList.remove("hidden");
+  sheetBackdrop.setAttribute("aria-hidden", "false");
+  if (onBind) onBind(sheetContent);
+}
+
+function closeSheet() {
+  sheetBackdrop.classList.add("hidden");
+  sheetBackdrop.setAttribute("aria-hidden", "true");
+  sheetContent.innerHTML = "";
+}
+
+sheetBackdrop.addEventListener("click", (e) => {
+  if (e.target === sheetBackdrop) closeSheet();
+});
+
+function navigate(name, goalId = null) {
+  route = { name, goalId };
+  rootEl.scrollTop = 0;
+  render();
+}
+
+function updateBanner() {
+  if (!store.isOnline) {
+    bannerEl.className = "status-banner";
+    bannerEl.textContent = "Нет сети — изменения сохраняются локально";
+    return;
   }
-
-  function closeSheet() {
-    sheetBackdrop.classList.add("hidden");
-    sheetBackdrop.setAttribute("aria-hidden", "true");
-    sheetContent.innerHTML = "";
+  if (store.isSyncing) {
+    bannerEl.className = "status-banner info";
+    bannerEl.textContent = "Синхронизация данных…";
+    return;
   }
-
-  sheetBackdrop.addEventListener("click", (e) => {
-    if (e.target === sheetBackdrop) closeSheet();
-  });
-
-  function navigate(name, goalId = null) {
-    route = { name, goalId };
-    rootEl.scrollTop = 0;
-    render();
+  if (store.cloudStatus === "error" && store.cloudError) {
+    bannerEl.className = "status-banner danger";
+    bannerEl.textContent = `Облако недоступно: ${store.cloudError}`;
+    return;
   }
-
-  function updateBanner() {
-    if (!store.isOnline) {
-      bannerEl.className = "status-banner";
-      bannerEl.textContent = "Нет сети — изменения сохраняются локально";
-      return;
-    }
-    if (store.isSyncing) {
-      bannerEl.className = "status-banner info";
-      bannerEl.textContent = "Синхронизация данных…";
-      return;
-    }
-    if (store.state.lastRecalcDeducted > 0) {
-      bannerEl.className = "status-banner danger";
-      bannerEl.textContent = `За паузу списано очков: −${store.state.lastRecalcDeducted}. Сделайте действие!`;
-      return;
-    }
-    bannerEl.className = "status-banner hidden";
+  if (store.state.lastRecalcDeducted > 0) {
+    bannerEl.className = "status-banner danger";
+    bannerEl.textContent = `За паузу списано очков: −${store.state.lastRecalcDeducted}. Сделайте действие!`;
+    return;
   }
+  bannerEl.className = "status-banner hidden";
+}
 
-  function celebrateNewBadges(newBadges) {
-    if (!newBadges || newBadges.length === 0) return;
-    for (const b of newBadges) {
-      showToast(`Новый бейдж: ${b.emoji} ${b.title}!`);
-    }
+function celebrateNewBadges(newBadges) {
+  if (!newBadges || newBadges.length === 0) return;
+  for (const b of newBadges) {
+    showToast(`Новый бейдж: ${b.emoji} ${b.title}!`);
   }
+}
 
-  // ============================================================================
-  // ЭКРАН 1: ГЛАВНАЯ
-  // ============================================================================
-  function renderHome() {
-    setSystemButtons({ main: null, secondary: null, back: null });
-    updateNavActive("home");
+// ============================================================================
+// ЭКРАН 1: ГЛАВНАЯ
+// ============================================================================
+function renderHome() {
+  setSystemButtons({ main: null, secondary: null, back: null });
+  updateNavActive("home");
 
-    const today = store.getToday();
-    const goals = store.state.goals;
-    const totalPoints = goals.reduce((s, g) => s + (g.points || 0), 0);
-    const overallLvl = getLevelInfo(totalPoints);
-    const streaks = computeStreaks(store.state.actions, today);
+  const today = store.getToday();
+  const goals = store.state.goals;
+  const totalPoints = goals.reduce((s, g) => s + (g.points || 0), 0);
+  const overallLvl = getLevelInfo(totalPoints);
+  const streaks = computeStreaks(store.state.actions, today);
 
-    const cardsHtml = goals.length === 0
-      ? `
+  const cardsHtml = goals.length === 0
+    ? `
       <div class="empty-state">
         <div class="empty-emoji">🚀</div>
         <h2 style="margin:0 0 6px;font-size:20px;">Поставьте первую цель</h2>
@@ -129,9 +134,9 @@ function esc(str) {
         <button type="button" class="btn btn-primary" id="empty-create-btn">Создать первую цель</button>
       </div>
     `
-      : `<div class="goals-list">${goals.map((g) => renderGoalCard(g, today)).join("")}</div>`;
+    : `<div class="goals-list">${goals.map((g) => renderGoalCard(g, today)).join("")}</div>`;
 
-    rootEl.innerHTML = `
+  rootEl.innerHTML = `
     <div class="page-header">
       <div>
         <h1 class="page-title">Мои цели</h1>
@@ -157,42 +162,42 @@ function esc(str) {
     ${cardsHtml}
   `;
 
-    rootEl.querySelector("#empty-create-btn")?.addEventListener("click", () => {
-      haptic.impact("light");
-      navigate("form", null);
+  rootEl.querySelector("#empty-create-btn")?.addEventListener("click", () => {
+    haptic.impact("light");
+    navigate("form", null);
+  });
+
+  rootEl.querySelectorAll(".goal-card").forEach((card) => {
+    const gid = card.dataset.goalId;
+    card.addEventListener("click", (e) => {
+      if (e.target.closest(".quick-plus-btn")) return;
+      haptic.select();
+      navigate("detail", gid);
     });
+  });
 
-    rootEl.querySelectorAll(".goal-card").forEach((card) => {
-      const gid = card.dataset.goalId;
-      card.addEventListener("click", (e) => {
-        if (e.target.closest(".quick-plus-btn")) return;
-        haptic.select();
-        navigate("detail", gid);
-      });
+  rootEl.querySelectorAll(".quick-plus-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.goalId;
+      const goal = store.state.goals.find((g) => g.id === gid);
+      if (!goal) return;
+      handleQuickAction(goal);
     });
+  });
+}
 
-    rootEl.querySelectorAll(".quick-plus-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const gid = btn.dataset.goalId;
-        const goal = store.state.goals.find((g) => g.id === gid);
-        if (!goal) return;
-        handleQuickAction(goal);
-      });
-    });
-  }
+function renderGoalCard(goal, today) {
+  const lvl = getLevelInfo(goal.points);
+  const grace = getGraceStatus(goal, today);
+  const prog = getGoalProgress(goal, store.state.subgoals);
+  const gradClass = `grad-${goal.gradient || "sunset"}`;
+  const graceClass = grace.kind === "penalty" ? "penalty" : grace.kind === "ok" ? "ok" : "";
+  const doneToday = store.hasActionToday(goal.id);
+  const isRegularDone = goal.goal_type !== "money" && doneToday;
+  const btnText = goal.goal_type === "money" ? `+${esc(goal.currency)}` : (doneToday ? "✓" : "+1");
 
-  function renderGoalCard(goal, today) {
-    const lvl = getLevelInfo(goal.points);
-    const grace = getGraceStatus(goal, today);
-    const prog = getGoalProgress(goal, store.state.subgoals);
-    const gradClass = `grad-${goal.gradient || "sunset"}`;
-    const graceClass = grace.kind === "penalty" ? "penalty" : grace.kind === "ok" ? "ok" : "";
-    const doneToday = store.hasActionToday(goal.id);
-    const isRegularDone = goal.goal_type !== "money" && doneToday;
-    const btnText = goal.goal_type === "money" ? `+${esc(goal.currency)}` : (doneToday ? "✓" : "+1");
-
-    return `
+  return `
     <article class="goal-card ${gradClass}" data-goal-id="${esc(goal.id)}">
       <div class="goal-card-top">
         <div class="goal-card-head">
@@ -226,107 +231,107 @@ function esc(str) {
       </div>
     </article>
   `;
-  }
+}
 
-  async function handleUndoToday(goal) {
-    const ok = await confirmDialog(`Отменить сегодняшнее +1 по цели «${goal.title}»?`);
-    if (!ok) return;
-    if (store.undoTodayAction(goal.id)) {
+async function handleUndoToday(goal) {
+  const ok = await confirmDialog(`Отменить сегодняшнее +1 по цели «${goal.title}»?`);
+  if (!ok) return;
+  if (store.undoTodayAction(goal.id)) {
+    haptic.impact("light");
+    showToast("Сегодняшнее +1 отменено");
+  }
+}
+
+function handleQuickAction(goal) {
+  if (goal.goal_type === "money") {
+    openDepositSheet(goal);
+    return;
+  }
+  if (store.hasActionToday(goal.id)) {
+    handleUndoToday(goal);
+    return;
+  }
+  if (goal.mode === "subgoals") {
+    openActionSheet(goal);
+    return;
+  }
+  // Режим «Оставить целой» — мгновенное +1 (с возможностью отменить)
+  const res = store.recordAction(goal.id, { text: "Быстрое действие +1" });
+  if (res?.alreadyDoneToday) {
+    showToast("За сегодня очко уже добавлено");
+    return;
+  }
+  haptic.impact("medium");
+  launchConfetti(res?.leveledUp ? "celebration" : "normal");
+  showToast(res?.leveledUp ? `Новый уровень ${res.newLevel}! 🎉` : "+1 очко засчитано!", {
+    onUndo: () => {
+      store.undoTodayAction(goal.id);
       haptic.impact("light");
-      showToast("Сегодняшнее +1 отменено");
-    }
+      showToast("Действие отменено");
+    },
+  });
+  celebrateNewBadges(res?.newBadges);
+}
+
+// ============================================================================
+// ЭКРАН 2: ЭКРАН ЦЕЛИ
+// ============================================================================
+function renderDetail(goalId) {
+  const goal = store.state.goals.find((g) => g.id === goalId);
+  if (!goal) {
+    navigate("home");
+    return;
   }
 
-  function handleQuickAction(goal) {
-    if (goal.goal_type === "money") {
-      openDepositSheet(goal);
-      return;
-    }
-    if (store.hasActionToday(goal.id)) {
-      handleUndoToday(goal);
-      return;
-    }
-    if (goal.mode === "subgoals") {
-      openActionSheet(goal);
-      return;
-    }
-    // Режим «Оставить целой» — мгновенное +1 (с возможностью отменить)
-    const res = store.recordAction(goal.id, { text: "Быстрое действие +1" });
-    if (res?.alreadyDoneToday) {
-      showToast("За сегодня очко уже добавлено");
-      return;
-    }
-    haptic.impact("medium");
-    launchConfetti(res?.leveledUp ? "celebration" : "normal");
-    showToast(res?.leveledUp ? `Новый уровень ${res.newLevel}! 🎉` : "+1 очко засчитано!", {
-      onUndo: () => {
-        store.undoTodayAction(goal.id);
+  const today = store.getToday();
+  const lvl = getLevelInfo(goal.points);
+  const grace = getGraceStatus(goal, today);
+  const subgoals = store.state.subgoals
+    .filter((s) => s.goal_id === goal.id)
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  const actions = store.state.actions.filter((a) => a.goal_id === goal.id);
+  const moneyEntries = store.state.money_entries.filter((m) => m.goal_id === goal.id);
+
+  const doneToday = store.hasActionToday(goal.id);
+
+  // Системные кнопки Telegram: MainButton + SecondaryButton + BackButton
+  setSystemButtons({
+    main: {
+      text: goal.goal_type === "money"
+        ? "Добавить сумму"
+        : (doneToday ? "Отменить +1 за сегодня" : "Добавить действие (+1)"),
+      onClick: () => {
         haptic.impact("light");
-        showToast("Действие отменено");
+        if (goal.goal_type === "money") openDepositSheet(goal);
+        else if (doneToday) handleUndoToday(goal);
+        else openActionSheet(goal);
       },
-    });
-    celebrateNewBadges(res?.newBadges);
-  }
-
-  // ============================================================================
-  // ЭКРАН 2: ЭКРАН ЦЕЛИ
-  // ============================================================================
-  function renderDetail(goalId) {
-    const goal = store.state.goals.find((g) => g.id === goalId);
-    if (!goal) {
-      navigate("home");
-      return;
-    }
-
-    const today = store.getToday();
-    const lvl = getLevelInfo(goal.points);
-    const grace = getGraceStatus(goal, today);
-    const subgoals = store.state.subgoals
-      .filter((s) => s.goal_id === goal.id)
-      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-    const actions = store.state.actions.filter((a) => a.goal_id === goal.id);
-    const moneyEntries = store.state.money_entries.filter((m) => m.goal_id === goal.id);
-
-    const doneToday = store.hasActionToday(goal.id);
-
-    // Системные кнопки Telegram: MainButton + SecondaryButton + BackButton
-    setSystemButtons({
-      main: {
-        text: goal.goal_type === "money"
-          ? "Добавить сумму"
-          : (doneToday ? "Отменить +1 за сегодня" : "Добавить действие (+1)"),
-        onClick: () => {
-          haptic.impact("light");
-          if (goal.goal_type === "money") openDepositSheet(goal);
-          else if (doneToday) handleUndoToday(goal);
-          else openActionSheet(goal);
-        },
-      },
-      secondary: {
-        text: "Редактировать",
-        onClick: () => {
-          haptic.select();
-          navigate("form", goal.id);
-        },
-      },
-      back: () => {
+    },
+    secondary: {
+      text: "Редактировать",
+      onClick: () => {
         haptic.select();
-        navigate("home");
+        navigate("form", goal.id);
       },
-    });
+    },
+    back: () => {
+      haptic.select();
+      navigate("home");
+    },
+  });
 
-    const gradClass = `grad-${goal.gradient || "sunset"}`;
-    const graceClass = grace.kind === "penalty" ? "penalty" : grace.kind === "ok" ? "ok" : "";
+  const gradClass = `grad-${goal.gradient || "sunset"}`;
+  const graceClass = grace.kind === "penalty" ? "penalty" : grace.kind === "ok" ? "ok" : "";
 
-    // Блок денежной цели
-    let moneySection = "";
-    if (goal.goal_type === "money") {
-      const target = Number(goal.target_amount || 0);
-      const current = Number(goal.current_amount || 0);
-      const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
-      const left = Math.max(0, target - current);
+  // Блок денежной цели
+  let moneySection = "";
+  if (goal.goal_type === "money") {
+    const target = Number(goal.target_amount || 0);
+    const current = Number(goal.current_amount || 0);
+    const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+    const left = Math.max(0, target - current);
 
-      moneySection = `
+    moneySection = `
       <section class="section-card">
         <div class="section-header">
           <h3 class="section-title">💰 Финансовый прогресс</h3>
@@ -360,14 +365,14 @@ function esc(str) {
         ` : ""}
       </section>
     `;
-    }
+  }
 
-    // Блок подцелей (если режим 'subgoals')
-    let subgoalsSection = "";
-    if (goal.mode === "subgoals") {
-      const doneCount = subgoals.filter((s) => s.is_completed).length;
-      const pct = subgoals.length > 0 ? Math.round((doneCount / subgoals.length) * 100) : 0;
-      subgoalsSection = `
+  // Блок подцелей (если режим 'subgoals')
+  let subgoalsSection = "";
+  if (goal.mode === "subgoals") {
+    const doneCount = subgoals.filter((s) => s.is_completed).length;
+    const pct = subgoals.length > 0 ? Math.round((doneCount / subgoals.length) * 100) : 0;
+    subgoalsSection = `
       <section class="section-card">
         <div class="section-header">
           <h3 class="section-title">🧩 ${goal.goal_type === "money" ? "Этапы-суммы" : "Подцели"} (${doneCount}/${subgoals.length})</h3>
@@ -402,30 +407,30 @@ function esc(str) {
         `}
       </section>
     `;
-    }
+  }
 
-    // Тепловая карта за 30 дней
-    const days30 = getLast30Days(today);
-    const dayStats = {};
-    for (const a of actions) {
-      if (!dayStats[a.action_date]) dayStats[a.action_date] = { pos: 0, neg: 0 };
-      if (a.delta > 0) dayStats[a.action_date].pos += 1;
-      else dayStats[a.action_date].neg += 1;
-    }
+  // Тепловая карта за 30 дней
+  const days30 = getLast30Days(today);
+  const dayStats = {};
+  for (const a of actions) {
+    if (!dayStats[a.action_date]) dayStats[a.action_date] = { pos: 0, neg: 0 };
+    if (a.delta > 0) dayStats[a.action_date].pos += 1;
+    else dayStats[a.action_date].neg += 1;
+  }
 
-    const heatmapCells = days30.map((d) => {
-      const st = dayStats[d];
-      let cls = "";
-      if (st?.pos >= 3) cls = "lvl-3";
-      else if (st?.pos === 2) cls = "lvl-2";
-      else if (st?.pos === 1) cls = "lvl-1";
-      else if (st?.neg > 0) cls = "penalty";
-      const isToday = d === today ? "today" : "";
-      const dayNum = Number(d.slice(8, 10));
-      return `<div class="heat-cell ${cls} ${isToday}" title="${formatShortDate(d)}">${dayNum}</div>`;
-    }).join("");
+  const heatmapCells = days30.map((d) => {
+    const st = dayStats[d];
+    let cls = "";
+    if (st?.pos >= 3) cls = "lvl-3";
+    else if (st?.pos === 2) cls = "lvl-2";
+    else if (st?.pos === 1) cls = "lvl-1";
+    else if (st?.neg > 0) cls = "penalty";
+    const isToday = d === today ? "today" : "";
+    const dayNum = Number(d.slice(8, 10));
+    return `<div class="heat-cell ${cls} ${isToday}" title="${formatShortDate(d)}">${dayNum}</div>`;
+  }).join("");
 
-    rootEl.innerHTML = `
+  rootEl.innerHTML = `
     <div class="detail-hero ${gradClass}">
       <div class="detail-hero-top">
         <div class="detail-hero-emoji">${esc(goal.emoji)}</div>
@@ -476,9 +481,9 @@ function esc(str) {
       ${actions.length === 0 ? `<p style="margin:0;color:var(--hint);font-size:13px;">Записей пока нет. Нажмите «Добавить действие» внизу!</p>` : `
         <div class="history-list">
           ${actions.slice(0, 40).map((a) => {
-      const sg = a.subgoal_id ? subgoals.find((s) => s.id === a.subgoal_id) : null;
-      const canUndo = a.action_date === today && a.delta > 0;
-      return `
+    const sg = a.subgoal_id ? subgoals.find((s) => s.id === a.subgoal_id) : null;
+    const canUndo = a.action_date === today && a.delta > 0;
+    return `
               <div class="history-row">
                 <div>
                   <div class="history-text">${esc(a.text)}</div>
@@ -494,146 +499,146 @@ function esc(str) {
                 </div>
               </div>
             `;
-    }).join("")}
+  }).join("")}
         </div>
       `}
     </section>
   `;
 
-    // Обработчики на экране цели
-    rootEl.querySelectorAll("[data-undo-today]").forEach((btn) => {
-      btn.addEventListener("click", () => handleUndoToday(goal));
-    });
+  // Обработчики на экране цели
+  rootEl.querySelectorAll("[data-undo-today]").forEach((btn) => {
+    btn.addEventListener("click", () => handleUndoToday(goal));
+  });
 
-    rootEl.querySelector("#adjust-balance-btn")?.addEventListener("click", () => {
-      haptic.select();
-      openAdjustBalanceSheet(goal);
-    });
+  rootEl.querySelector("#adjust-balance-btn")?.addEventListener("click", () => {
+    haptic.select();
+    openAdjustBalanceSheet(goal);
+  });
 
-    rootEl.querySelector("#add-subgoal-btn")?.addEventListener("click", () => {
-      haptic.select();
-      openSubgoalSheet(goal, null);
-    });
+  rootEl.querySelector("#add-subgoal-btn")?.addEventListener("click", () => {
+    haptic.select();
+    openSubgoalSheet(goal, null);
+  });
 
-    rootEl.querySelectorAll(".subgoal-item").forEach((item) => {
-      const sgId = item.dataset.sgId;
-      const sg = subgoals.find((s) => s.id === sgId);
-      if (!sg) return;
+  rootEl.querySelectorAll(".subgoal-item").forEach((item) => {
+    const sgId = item.dataset.sgId;
+    const sg = subgoals.find((s) => s.id === sgId);
+    if (!sg) return;
 
-      item.addEventListener("click", async (e) => {
-        const btn = e.target.closest("[data-action]");
-        if (!btn) return;
-        const act = btn.dataset.action;
+    item.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const act = btn.dataset.action;
 
-        if (act === "toggle") {
-          const nextDone = !sg.is_completed;
-          const res = store.updateSubgoal(sg.id, {
-            is_completed: nextDone,
-            completed_at: nextDone ? new Date().toISOString() : null,
-          });
-          if (nextDone) {
-            const allDone = store.state.subgoals
-              .filter((s) => s.goal_id === goal.id)
-              .every((s) => s.is_completed);
-            haptic.notify("success");
-            launchConfetti(allDone ? "celebration" : "bonus");
-            showToast(allDone ? "Все подцели выполнены! 🏆" : "Подцель завершена! 🎉");
-            celebrateNewBadges(res?.newBadges);
-          } else {
-            haptic.select();
-          }
-        } else if (act === "up") {
+      if (act === "toggle") {
+        const nextDone = !sg.is_completed;
+        const res = store.updateSubgoal(sg.id, {
+          is_completed: nextDone,
+          completed_at: nextDone ? new Date().toISOString() : null,
+        });
+        if (nextDone) {
+          const allDone = store.state.subgoals
+            .filter((s) => s.goal_id === goal.id)
+            .every((s) => s.is_completed);
+          haptic.notify("success");
+          launchConfetti(allDone ? "celebration" : "bonus");
+          showToast(allDone ? "Все подцели выполнены! 🏆" : "Подцель завершена! 🎉");
+          celebrateNewBadges(res?.newBadges);
+        } else {
           haptic.select();
-          store.moveSubgoal(goal.id, sg.id, -1);
-        } else if (act === "down") {
-          haptic.select();
-          store.moveSubgoal(goal.id, sg.id, 1);
-        } else if (act === "edit") {
-          haptic.select();
-          openSubgoalSheet(goal, sg);
-        } else if (act === "delete") {
-          const ok = await confirmDialog(`Удалить подцель «${sg.title}»?`);
-          if (ok) {
-            haptic.impact("light");
-            store.deleteSubgoal(sg.id);
-          }
         }
-      });
+      } else if (act === "up") {
+        haptic.select();
+        store.moveSubgoal(goal.id, sg.id, -1);
+      } else if (act === "down") {
+        haptic.select();
+        store.moveSubgoal(goal.id, sg.id, 1);
+      } else if (act === "edit") {
+        haptic.select();
+        openSubgoalSheet(goal, sg);
+      } else if (act === "delete") {
+        const ok = await confirmDialog(`Удалить подцель «${sg.title}»?`);
+        if (ok) {
+          haptic.impact("light");
+          store.deleteSubgoal(sg.id);
+        }
+      }
     });
-  }
+  });
+}
 
-  // ============================================================================
-  // ЭКРАН 3: СОЗДАНИЕ И РЕДАКТИРОВАНИЕ ЦЕЛИ
-  // ============================================================================
-  function renderGoalForm(goalId = null) {
-    const existing = goalId ? store.state.goals.find((g) => g.id === goalId) : null;
-    const draft = {
-      title: existing?.title || "",
-      description: existing?.description || "",
-      emoji: existing?.emoji || "🎯",
-      gradient: existing?.gradient || "sunset",
-      deadline: existing?.deadline || "",
-      goal_type: existing?.goal_type || "regular",
-      mode: existing?.mode || "whole",
-      target_amount: existing?.target_amount ?? "",
-      current_amount: existing?.current_amount ?? 0,
-      currency: existing?.currency || "₸",
-      award_point_on_deposit: existing ? existing.award_point_on_deposit !== false : true,
-    };
+// ============================================================================
+// ЭКРАН 3: СОЗДАНИЕ И РЕДАКТИРОВАНИЕ ЦЕЛИ
+// ============================================================================
+function renderGoalForm(goalId = null) {
+  const existing = goalId ? store.state.goals.find((g) => g.id === goalId) : null;
+  const draft = {
+    title: existing?.title || "",
+    description: existing?.description || "",
+    emoji: existing?.emoji || "🎯",
+    gradient: existing?.gradient || "sunset",
+    deadline: existing?.deadline || "",
+    goal_type: existing?.goal_type || "regular",
+    mode: existing?.mode || "whole",
+    target_amount: existing?.target_amount ?? "",
+    current_amount: existing?.current_amount ?? 0,
+    currency: existing?.currency || "₸",
+    award_point_on_deposit: existing ? existing.award_point_on_deposit !== false : true,
+  };
 
-    function submitForm() {
-      const titleEl = rootEl.querySelector("#f-title");
-      const title = titleEl?.value.trim() || "";
-      if (!title) {
-        haptic.notify("error");
-        showToast("Введите название цели");
-        titleEl?.focus();
-        return;
-      }
-
-      const payload = {
-        title,
-        description: rootEl.querySelector("#f-desc")?.value.trim() || "",
-        emoji: draft.emoji,
-        gradient: draft.gradient,
-        deadline: rootEl.querySelector("#f-deadline")?.value || null,
-        goal_type: draft.goal_type,
-        mode: draft.mode,
-        target_amount: draft.goal_type === "money" ? Number(rootEl.querySelector("#f-target")?.value || 0) : null,
-        currency: draft.currency,
-        award_point_on_deposit: rootEl.querySelector("#f-award-deposit")?.checked ?? true,
-      };
-
-      if (existing) {
-        store.updateGoal(existing.id, payload);
-        haptic.notify("success");
-        showToast("Цель обновлена");
-        navigate("detail", existing.id);
-      } else {
-        const res = store.createGoal(payload);
-        haptic.notify("success");
-        launchConfetti("normal");
-        showToast("Цель создана! 🎯");
-        celebrateNewBadges(res.newBadges);
-        navigate("detail", res.goal.id);
-      }
+  function submitForm() {
+    const titleEl = rootEl.querySelector("#f-title");
+    const title = titleEl?.value.trim() || "";
+    if (!title) {
+      haptic.notify("error");
+      showToast("Введите название цели");
+      titleEl?.focus();
+      return;
     }
 
-    setSystemButtons({
-      main: {
-        text: existing ? "Сохранить изменения" : "Создать цель",
-        onClick: submitForm,
-      },
-      secondary: null,
-      back: () => {
-        haptic.select();
-        if (existing) navigate("detail", existing.id);
-        else navigate("home");
-      },
-    });
+    const payload = {
+      title,
+      description: rootEl.querySelector("#f-desc")?.value.trim() || "",
+      emoji: draft.emoji,
+      gradient: draft.gradient,
+      deadline: rootEl.querySelector("#f-deadline")?.value || null,
+      goal_type: draft.goal_type,
+      mode: draft.mode,
+      target_amount: draft.goal_type === "money" ? Number(rootEl.querySelector("#f-target")?.value || 0) : null,
+      currency: draft.currency,
+      award_point_on_deposit: rootEl.querySelector("#f-award-deposit")?.checked ?? true,
+    };
 
-    function drawForm() {
-      rootEl.innerHTML = `
+    if (existing) {
+      store.updateGoal(existing.id, payload);
+      haptic.notify("success");
+      showToast("Цель обновлена");
+      navigate("detail", existing.id);
+    } else {
+      const res = store.createGoal(payload);
+      haptic.notify("success");
+      launchConfetti("normal");
+      showToast("Цель создана! 🎯");
+      celebrateNewBadges(res.newBadges);
+      navigate("detail", res.goal.id);
+    }
+  }
+
+  setSystemButtons({
+    main: {
+      text: existing ? "Сохранить изменения" : "Создать цель",
+      onClick: submitForm,
+    },
+    secondary: null,
+    back: () => {
+      haptic.select();
+      if (existing) navigate("detail", existing.id);
+      else navigate("home");
+    },
+  });
+
+  function drawForm() {
+    rootEl.innerHTML = `
       <div class="page-header">
         <h1 class="page-title">${existing ? "Редактировать цель" : "Новая цель"}</h1>
       </div>
@@ -715,99 +720,99 @@ function esc(str) {
       ` : ""}
     `;
 
-      const syncInputs = () => {
-        draft.title = rootEl.querySelector("#f-title")?.value || "";
-        draft.description = rootEl.querySelector("#f-desc")?.value || "";
-        draft.deadline = rootEl.querySelector("#f-deadline")?.value || "";
-        const tEl = rootEl.querySelector("#f-target");
-        if (tEl) draft.target_amount = tEl.value;
-        const awEl = rootEl.querySelector("#f-award-deposit");
-        if (awEl) draft.award_point_on_deposit = awEl.checked;
-      };
+    const syncInputs = () => {
+      draft.title = rootEl.querySelector("#f-title")?.value || "";
+      draft.description = rootEl.querySelector("#f-desc")?.value || "";
+      draft.deadline = rootEl.querySelector("#f-deadline")?.value || "";
+      const tEl = rootEl.querySelector("#f-target");
+      if (tEl) draft.target_amount = tEl.value;
+      const awEl = rootEl.querySelector("#f-award-deposit");
+      if (awEl) draft.award_point_on_deposit = awEl.checked;
+    };
 
-      rootEl.querySelectorAll("#seg-type .segment-btn").forEach((b) => {
-        b.addEventListener("click", () => {
-          syncInputs();
-          draft.goal_type = b.dataset.val;
-          haptic.select();
-          drawForm();
-        });
+    rootEl.querySelectorAll("#seg-type .segment-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        syncInputs();
+        draft.goal_type = b.dataset.val;
+        haptic.select();
+        drawForm();
       });
+    });
 
-      rootEl.querySelectorAll("#seg-mode .segment-btn").forEach((b) => {
-        b.addEventListener("click", () => {
-          syncInputs();
-          draft.mode = b.dataset.val;
-          haptic.select();
-          drawForm();
-        });
+    rootEl.querySelectorAll("#seg-mode .segment-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        syncInputs();
+        draft.mode = b.dataset.val;
+        haptic.select();
+        drawForm();
       });
+    });
 
-      rootEl.querySelectorAll("#seg-currency .segment-btn").forEach((b) => {
-        b.addEventListener("click", () => {
-          syncInputs();
-          draft.currency = b.dataset.val;
-          haptic.select();
-          drawForm();
-        });
+    rootEl.querySelectorAll("#seg-currency .segment-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        syncInputs();
+        draft.currency = b.dataset.val;
+        haptic.select();
+        drawForm();
       });
+    });
 
-      rootEl.querySelectorAll("#emoji-picker .emoji-opt").forEach((b) => {
-        b.addEventListener("click", () => {
-          syncInputs();
-          draft.emoji = b.dataset.val;
-          haptic.select();
-          drawForm();
-        });
+    rootEl.querySelectorAll("#emoji-picker .emoji-opt").forEach((b) => {
+      b.addEventListener("click", () => {
+        syncInputs();
+        draft.emoji = b.dataset.val;
+        haptic.select();
+        drawForm();
       });
+    });
 
-      rootEl.querySelectorAll("#grad-picker .grad-opt").forEach((b) => {
-        b.addEventListener("click", () => {
-          syncInputs();
-          draft.gradient = b.dataset.val;
-          haptic.select();
-          drawForm();
-        });
+    rootEl.querySelectorAll("#grad-picker .grad-opt").forEach((b) => {
+      b.addEventListener("click", () => {
+        syncInputs();
+        draft.gradient = b.dataset.val;
+        haptic.select();
+        drawForm();
       });
+    });
 
-      rootEl.querySelector("#delete-goal-btn")?.addEventListener("click", async () => {
-        const ok = await confirmDialog(`Удалить цель «${existing.title}» вместе с историей?`);
-        if (ok) {
-          haptic.notify("warning");
-          store.deleteGoal(existing.id);
-          showToast("Цель удалена");
-          navigate("home");
-        }
-      });
-    }
-
-    drawForm();
+    rootEl.querySelector("#delete-goal-btn")?.addEventListener("click", async () => {
+      const ok = await confirmDialog(`Удалить цель «${existing.title}» вместе с историей?`);
+      if (ok) {
+        haptic.notify("warning");
+        store.deleteGoal(existing.id);
+        showToast("Цель удалена");
+        navigate("home");
+      }
+    });
   }
 
-  // ============================================================================
-  // ЭКРАН 4: ПРОФИЛЬ И СТАТИСТИКА
-  // ============================================================================
-  function renderProfile() {
-    setSystemButtons({ main: null, secondary: null, back: null });
-    updateNavActive("profile");
+  drawForm();
+}
 
-    const user = store.state.user;
-    const today = store.getToday();
-    const totalPoints = store.state.goals.reduce((s, g) => s + (g.points || 0), 0);
-    const lvl = getLevelInfo(totalPoints);
-    const streaks = computeStreaks(store.state.actions, today);
-    const earnedSet = new Set(store.state.badges.map((b) => b.code));
-    const initial = (user.display_name || "П").charAt(0).toUpperCase();
+// ============================================================================
+// ЭКРАН 4: ПРОФИЛЬ И СТАТИСТИКА
+// ============================================================================
+function renderProfile() {
+  setSystemButtons({ main: null, secondary: null, back: null });
+  updateNavActive("profile");
 
-    rootEl.innerHTML = `
+  const user = store.state.user;
+  const today = store.getToday();
+  const totalPoints = store.state.goals.reduce((s, g) => s + (g.points || 0), 0);
+  const lvl = getLevelInfo(totalPoints);
+  const streaks = computeStreaks(store.state.actions, today);
+  const earnedSet = new Set(store.state.badges.map((b) => b.code));
+  const initial = (user.display_name || "П").charAt(0).toUpperCase();
+
+  rootEl.innerHTML = `
     <div class="page-header">
       <h1 class="page-title">Профиль</h1>
     </div>
 
     <div class="profile-hero">
       ${user.avatar_url
-        ? `<img class="avatar-circle" src="${esc(user.avatar_url)}" alt="" />`
-        : `<div class="avatar-circle">${esc(initial)}</div>`}
+      ? `<img class="avatar-circle" src="${esc(user.avatar_url)}" alt="" />`
+      : `<div class="avatar-circle">${esc(initial)}</div>`}
       <div>
         <div style="font-size:19px;font-weight:800;">${esc(user.display_name)}</div>
         <div style="font-size:13px;color:var(--hint);margin-top:2px;">
@@ -850,15 +855,31 @@ function esc(str) {
       </div>
       <div class="badges-grid">
         ${BADGE_CATALOG.map((b) => {
-          const unlocked = earnedSet.has(b.code);
-          return `
+        const unlocked = earnedSet.has(b.code);
+        return `
             <div class="badge-card ${unlocked ? "" : "locked"}">
               <div class="badge-emoji">${b.emoji}</div>
               <div class="badge-title">${b.title}</div>
             </div>
           `;
-        }).join("")}
+      }).join("")}
       </div>
+    </section>
+
+    <section class="section-card">
+      <div class="section-header">
+        <h3 class="section-title">☁️ Синхронизация</h3>
+      </div>
+      <div style="font-size:13px;color:var(--hint);margin-bottom:10px;">
+        ${store.cloudStatus === "cloud"
+      ? `✅ Облако подключено (ID: ${esc(user.telegram_id)})${store.queue.length ? ` · в очереди: ${store.queue.length}` : ""}`
+      : store.cloudStatus === "connecting"
+        ? "⏳ Подключение к облаку…"
+        : `⚠️ Локальный режим: ${esc(store.cloudError || "нет подключения к облаку")}`}
+      </div>
+      <button type="button" class="btn btn-soft" id="force-sync-btn" style="width:100%;">
+        🔄 Синхронизировать сейчас
+      </button>
     </section>
 
     <section class="section-card">
@@ -873,10 +894,23 @@ function esc(str) {
     </section>
   `;
 
-    rootEl.querySelector("#tz-select")?.addEventListener("change", (e) => {
-      store.updateTimezone(e.target.value);
+  rootEl.querySelector("#tz-select")?.addEventListener("change", (e) => {
+    store.updateTimezone(e.target.value);
+    haptic.select();
+    showToast("Часовой пояс обновлён");
+  });
+
+    rootEl.querySelector("#force-sync-btn")?.addEventListener("click", async () => {
       haptic.select();
-      showToast("Часовой пояс обновлён");
+      showToast("Синхронизация…");
+      const ok = await store.forceSync();
+      if (ok) {
+        haptic.notify("success");
+        showToast("Данные синхронизированы ✓");
+      } else {
+        haptic.notify("error");
+        showToast(store.cloudError || "Не удалось синхронизировать");
+      }
     });
 
     rootEl.querySelector("#export-json-btn")?.addEventListener("click", () => {
@@ -914,13 +948,13 @@ function esc(str) {
   // BOTTOM SHEETS (Действие, Пополнение, Корректировка, Подцель)
   // ============================================================================
   function openActionSheet(goal) {
-    const isSubgoalMode = goal.mode === "subgoals";
-    const subgoals = store.state.subgoals
-      .filter((s) => s.goal_id === goal.id)
-      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      const isSubgoalMode = goal.mode === "subgoals";
+      const subgoals = store.state.subgoals
+        .filter((s) => s.goal_id === goal.id)
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
-    openSheet(
-      `
+      openSheet(
+        `
       <h2 class="sheet-title">✨ Записать действие (+1)</h2>
       <div class="field">
         <label for="act-text">Что именно сделано? ${isSubgoalMode ? "*" : "(необязательно)"}</label>
@@ -937,50 +971,50 @@ function esc(str) {
       ` : ""}
       <button type="button" class="btn btn-primary" id="act-submit">Сохранить (+1 очко)</button>
     `,
-      (el) => {
-        const textEl = el.querySelector("#act-text");
-        setTimeout(() => textEl?.focus(), 80);
+        (el) => {
+          const textEl = el.querySelector("#act-text");
+          setTimeout(() => textEl?.focus(), 80);
 
-        el.querySelector("#act-submit").addEventListener("click", () => {
-          const text = textEl.value.trim();
-          if (isSubgoalMode && !text) {
-            haptic.notify("error");
-            showToast("Опишите, что именно сделано");
-            textEl.focus();
-            return;
-          }
-          const sgId = el.querySelector("#act-sg")?.value || null;
-          const res = store.recordAction(goal.id, { text, subgoalId: sgId });
-          closeSheet();
-          if (res?.alreadyDoneToday) {
-            showToast("За сегодня очко уже добавлено");
-            return;
-          }
-          haptic.notify("success");
-          launchConfetti(res?.leveledUp ? "celebration" : "normal");
-          showToast(res?.leveledUp ? `Уровень ${res.newLevel}! 🎉` : "+1 очко добавлено!", {
-            onUndo: () => {
-              store.undoTodayAction(goal.id);
-              haptic.impact("light");
-              showToast("Действие отменено");
-            },
+          el.querySelector("#act-submit").addEventListener("click", () => {
+            const text = textEl.value.trim();
+            if (isSubgoalMode && !text) {
+              haptic.notify("error");
+              showToast("Опишите, что именно сделано");
+              textEl.focus();
+              return;
+            }
+            const sgId = el.querySelector("#act-sg")?.value || null;
+            const res = store.recordAction(goal.id, { text, subgoalId: sgId });
+            closeSheet();
+            if (res?.alreadyDoneToday) {
+              showToast("За сегодня очко уже добавлено");
+              return;
+            }
+            haptic.notify("success");
+            launchConfetti(res?.leveledUp ? "celebration" : "normal");
+            showToast(res?.leveledUp ? `Уровень ${res.newLevel}! 🎉` : "+1 очко добавлено!", {
+              onUndo: () => {
+                store.undoTodayAction(goal.id);
+                haptic.impact("light");
+                showToast("Действие отменено");
+              },
+            });
+            celebrateNewBadges(res?.newBadges);
           });
-          celebrateNewBadges(res?.newBadges);
-        });
-      },
-    );
-  }
+        },
+      );
+    }
 
   function openDepositSheet(goal) {
-    const alreadyGotPoint = store.hasActionToday(goal.id);
-    const pointHint = !goal.award_point_on_deposit
-      ? ""
-      : alreadyGotPoint
-        ? " (очко за сегодня уже получено)"
-        : " (+1 очко)";
+      const alreadyGotPoint = store.hasActionToday(goal.id);
+      const pointHint = !goal.award_point_on_deposit
+        ? ""
+        : alreadyGotPoint
+          ? " (очко за сегодня уже получено)"
+          : " (+1 очко)";
 
-    openSheet(
-      `
+      openSheet(
+        `
       <h2 class="sheet-title">💰 Добавить сумму (${esc(goal.currency)})</h2>
       <div class="field">
         <label for="dep-amount">Сумма пополнения *</label>
@@ -994,44 +1028,44 @@ function esc(str) {
         Пополнить${pointHint}
       </button>
     `,
-      (el) => {
-        const amountEl = el.querySelector("#dep-amount");
-        setTimeout(() => amountEl?.focus(), 80);
+        (el) => {
+          const amountEl = el.querySelector("#dep-amount");
+          setTimeout(() => amountEl?.focus(), 80);
 
-        el.querySelector("#dep-submit").addEventListener("click", () => {
-          const val = Number(amountEl.value);
-          if (!Number.isFinite(val) || val <= 0) {
-            haptic.notify("error");
-            showToast("Введите положительную сумму");
-            amountEl.focus();
-            return;
-          }
-          const note = el.querySelector("#dep-note").value.trim();
-          const res = store.addMoneyDeposit(goal.id, { amount: val, note });
-          closeSheet();
-          haptic.notify("success");
-          launchConfetti(res?.reachedTarget || res?.leveledUp ? "celebration" : "normal");
-          const msg = res?.reachedTarget
-            ? "Цель накоплена! 💎🎉"
-            : `Добавлено ${formatMoney(val, goal.currency)}!`;
-          showToast(msg, {
-            onUndo: res?.awardedPoint
-              ? () => {
-                store.undoTodayAction(goal.id);
-                haptic.impact("light");
-                showToast("Очко за сегодня отменено");
-              }
-              : null,
+          el.querySelector("#dep-submit").addEventListener("click", () => {
+            const val = Number(amountEl.value);
+            if (!Number.isFinite(val) || val <= 0) {
+              haptic.notify("error");
+              showToast("Введите положительную сумму");
+              amountEl.focus();
+              return;
+            }
+            const note = el.querySelector("#dep-note").value.trim();
+            const res = store.addMoneyDeposit(goal.id, { amount: val, note });
+            closeSheet();
+            haptic.notify("success");
+            launchConfetti(res?.reachedTarget || res?.leveledUp ? "celebration" : "normal");
+            const msg = res?.reachedTarget
+              ? "Цель накоплена! 💎🎉"
+              : `Добавлено ${formatMoney(val, goal.currency)}!`;
+            showToast(msg, {
+              onUndo: res?.awardedPoint
+                ? () => {
+                  store.undoTodayAction(goal.id);
+                  haptic.impact("light");
+                  showToast("Очко за сегодня отменено");
+                }
+                : null,
+            });
+            celebrateNewBadges(res?.newBadges);
           });
-          celebrateNewBadges(res?.newBadges);
-        });
-      },
-    );
-  }
+        },
+      );
+    }
 
   function openAdjustBalanceSheet(goal) {
-    openSheet(
-      `
+      openSheet(
+        `
       <h2 class="sheet-title">⚖️ Скорректировать баланс</h2>
       <p style="margin:0 0 12px;font-size:13px;color:var(--hint);">
         Ручная корректировка изменяет текущую сумму, но не начисляет очки.
@@ -1046,27 +1080,27 @@ function esc(str) {
       </div>
       <button type="button" class="btn btn-primary" id="adj-submit">Сохранить баланс</button>
     `,
-      (el) => {
-        el.querySelector("#adj-submit").addEventListener("click", () => {
-          const val = Number(el.querySelector("#adj-val").value);
-          if (!Number.isFinite(val) || val < 0) {
-            haptic.notify("error");
-            showToast("Введите корректную сумму (≥ 0)");
-            return;
-          }
-          const note = el.querySelector("#adj-note").value.trim();
-          store.adjustMoneyBalance(goal.id, { newBalance: val, note });
-          closeSheet();
-          haptic.select();
-          showToast("Баланс обновлён");
-        });
-      },
-    );
-  }
+        (el) => {
+          el.querySelector("#adj-submit").addEventListener("click", () => {
+            const val = Number(el.querySelector("#adj-val").value);
+            if (!Number.isFinite(val) || val < 0) {
+              haptic.notify("error");
+              showToast("Введите корректную сумму (≥ 0)");
+              return;
+            }
+            const note = el.querySelector("#adj-note").value.trim();
+            store.adjustMoneyBalance(goal.id, { newBalance: val, note });
+            closeSheet();
+            haptic.select();
+            showToast("Баланс обновлён");
+          });
+        },
+      );
+    }
 
   function openSubgoalSheet(goal, existingSg) {
-    openSheet(
-      `
+      openSheet(
+        `
       <h2 class="sheet-title">${existingSg ? "Редактировать подцель" : "Новая подцель"}</h2>
       <div class="field">
         <label for="sg-title">Название *</label>
@@ -1087,51 +1121,51 @@ function esc(str) {
       </div>
       <button type="button" class="btn btn-primary" id="sg-submit">Сохранить</button>
     `,
-      (el) => {
-        const titleEl = el.querySelector("#sg-title");
-        setTimeout(() => titleEl?.focus(), 80);
+        (el) => {
+          const titleEl = el.querySelector("#sg-title");
+          setTimeout(() => titleEl?.focus(), 80);
 
-        el.querySelector("#sg-submit").addEventListener("click", () => {
-          const title = titleEl.value.trim();
-          if (!title) {
-            haptic.notify("error");
-            showToast("Введите название подцели");
-            titleEl.focus();
-            return;
-          }
-          const note = el.querySelector("#sg-note").value.trim();
-          const amtEl = el.querySelector("#sg-amount");
-          const target_amount = amtEl && amtEl.value ? Number(amtEl.value) : null;
+          el.querySelector("#sg-submit").addEventListener("click", () => {
+            const title = titleEl.value.trim();
+            if (!title) {
+              haptic.notify("error");
+              showToast("Введите название подцели");
+              titleEl.focus();
+              return;
+            }
+            const note = el.querySelector("#sg-note").value.trim();
+            const amtEl = el.querySelector("#sg-amount");
+            const target_amount = amtEl && amtEl.value ? Number(amtEl.value) : null;
 
-          if (existingSg) {
-            store.updateSubgoal(existingSg.id, { title, note, target_amount });
-            showToast("Подцель обновлена");
-          } else {
-            store.addSubgoal(goal.id, { title, note, target_amount });
-            showToast("Подцель добавлена");
-          }
-          haptic.impact("light");
-          closeSheet();
-        });
-      },
-    );
-  }
+            if (existingSg) {
+              store.updateSubgoal(existingSg.id, { title, note, target_amount });
+              showToast("Подцель обновлена");
+            } else {
+              store.addSubgoal(goal.id, { title, note, target_amount });
+              showToast("Подцель добавлена");
+            }
+            haptic.impact("light");
+            closeSheet();
+          });
+        },
+      );
+    }
 
   // ============================================================================
   // Навигация и запуск
   // ============================================================================
   function updateNavActive(tab) {
-    document.querySelectorAll(".bottom-nav .nav-btn[data-tab]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.tab === tab);
-    });
-  }
+      document.querySelectorAll(".bottom-nav .nav-btn[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+    }
 
   document.querySelectorAll(".bottom-nav .nav-btn[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      haptic.select();
-      navigate(btn.dataset.tab);
+      btn.addEventListener("click", () => {
+        haptic.select();
+        navigate(btn.dataset.tab);
+      });
     });
-  });
 
   document.getElementById("nav-create-btn")?.addEventListener("click", () => {
     haptic.impact("light");
