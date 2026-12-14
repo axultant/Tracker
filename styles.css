@@ -110,14 +110,37 @@ body {
 /* ============================================================================
    Градиенты целей (собственные, не зависят от темы Telegram)
    ============================================================================ */
-.grad-sunset   { background: linear-gradient(135deg, #ff6b6b 0%, #ff9f43 100%); }
-.grad-ocean    { background: linear-gradient(135deg, #2e86de 0%, #00d2d3 100%); }
-.grad-violet   { background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%); }
-.grad-emerald  { background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%); }
-.grad-berry    { background: linear-gradient(135deg, #e11d48 0%, #9333ea 100%); }
-.grad-gold     { background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%); }
-.grad-indigo   { background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%); }
-.grad-mint     { background: linear-gradient(135deg, #14b8a6 0%, #84cc16 100%); }
+.grad-sunset {
+  background: linear-gradient(135deg, #ff6b6b 0%, #ff9f43 100%);
+}
+
+.grad-ocean {
+  background: linear-gradient(135deg, #2e86de 0%, #00d2d3 100%);
+}
+
+.grad-violet {
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+}
+
+.grad-emerald {
+  background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+}
+
+.grad-berry {
+  background: linear-gradient(135deg, #e11d48 0%, #9333ea 100%);
+}
+
+.grad-gold {
+  background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+}
+
+.grad-indigo {
+  background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+}
+
+.grad-mint {
+  background: linear-gradient(135deg, #14b8a6 0%, #84cc16 100%);
+}
 
 /* ============================================================================
    Типографика и общие блоки
@@ -305,6 +328,13 @@ body {
 
 .quick-plus-btn:active {
   transform: scale(0.92);
+}
+
+.quick-plus-btn.done {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  box-shadow: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
 }
 
 .goal-progress-wrap {
@@ -587,11 +617,30 @@ body {
   color: var(--hint);
 }
 
-.heat-cell.lvl-1 { background: #86efac; color: #065f46; }
-.heat-cell.lvl-2 { background: #34d399; color: #064e3b; }
-.heat-cell.lvl-3 { background: #10b981; color: #ffffff; }
-.heat-cell.penalty { background: #fca5a5; color: #7f1d1d; }
-.heat-cell.today { outline: 2px solid var(--link); outline-offset: 1px; }
+.heat-cell.lvl-1 {
+  background: #86efac;
+  color: #065f46;
+}
+
+.heat-cell.lvl-2 {
+  background: #34d399;
+  color: #064e3b;
+}
+
+.heat-cell.lvl-3 {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.heat-cell.penalty {
+  background: #fca5a5;
+  color: #7f1d1d;
+}
+
+.heat-cell.today {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
 
 .heatmap-legend {
   display: flex;
@@ -636,9 +685,20 @@ body {
   flex-shrink: 0;
 }
 
-.delta-chip.pos { background: rgba(16, 185, 129, 0.16); color: #059669; }
-.delta-chip.neg { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
-.delta-chip.neu { background: rgba(122, 131, 153, 0.16); color: var(--hint); }
+.delta-chip.pos {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+
+.delta-chip.neg {
+  background: rgba(239, 68, 68, 0.16);
+  color: #dc2626;
+}
+
+.delta-chip.neu {
+  background: rgba(122, 131, 153, 0.16);
+  color: var(--hint);
+}
 
 /* ============================================================================
    Кнопки и Формы (16px шрифт, >= 44px зона нажатия)
@@ -713,7 +773,8 @@ body {
   border: 1.5px solid rgba(122, 131, 153, 0.24);
   background: var(--bg);
   color: var(--text);
-  font-size: 16px; /* Запрещает авто-зум на iOS */
+  font-size: 16px;
+  /* Запрещает авто-зум на iOS */
   font-family: inherit;
   outline: none;
 }
@@ -992,8 +1053,13 @@ body {
 }
 
 @keyframes sheetSlideUp {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
 }
 
 .sheet-handle {
@@ -1041,7 +1107,7 @@ body {
 }
 
 .toast {
-  background: rgba(24, 27, 38, 0.92);
+  background: rgba(24, 27, 38, 0.94);
   color: #ffffff;
   padding: 12px 16px;
   border-radius: 16px;
@@ -1050,9 +1116,37 @@ body {
   text-align: center;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
   animation: toastIn 0.2s ease;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toast-undo-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fde047;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toast-undo-btn:active {
+  transform: scale(0.95);
 }
 
 @keyframes toastIn {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

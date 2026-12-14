@@ -83,7 +83,7 @@ class GoalStore {
         const parsed = JSON.parse(raw);
         this.state = { ...this.state, ...parsed };
       }
-    } catch {}
+    } catch { }
     // Подставляем имя и аватар из initDataUnsafe только для UI
     const unsafe = getUnsafeDisplayInfo();
     if (unsafe) {
@@ -95,7 +95,7 @@ class GoalStore {
   _saveCache() {
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(this.state));
-    } catch {}
+    } catch { }
   }
 
   _loadQueue() {
@@ -109,7 +109,7 @@ class GoalStore {
   _saveQueue() {
     try {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(this.queue));
-    } catch {}
+    } catch { }
   }
 
   _enqueue(op) {
@@ -378,10 +378,27 @@ class GoalStore {
     this.emit();
   }
 
-  // ==================== Действие (+1 очко) ====================
+  // ==================== Действие (+1 очко, максимум 1 раз в день на цель) ====================
+  getTodayAction(goalId) {
+    const today = this.getToday();
+    return (
+      this.state.actions.find(
+        (a) => a.goal_id === goalId && a.action_date === today && a.delta > 0,
+      ) || null
+    );
+  }
+
+  hasActionToday(goalId) {
+    return Boolean(this.getTodayAction(goalId));
+  }
+
   recordAction(goalId, { text = "", subgoalId = null, entryType = "action" } = {}) {
     const goal = this.state.goals.find((g) => g.id === goalId);
     if (!goal) return null;
+
+    if (this.hasActionToday(goalId)) {
+      return { alreadyDoneToday: true, action: null, leveledUp: false, newBadges: [] };
+    }
 
     const today = this.getToday();
     const prevLevel = Math.floor(goal.points / 10) + 1;
@@ -420,11 +437,44 @@ class GoalStore {
     this.emit();
 
     return {
+      alreadyDoneToday: false,
       action,
       leveledUp: goal.level > prevLevel,
       newLevel: goal.level,
       newBadges,
     };
+  }
+
+  // Отмена сегодняшнего случайного +1
+  undoTodayAction(goalId) {
+    const goal = this.state.goals.find((g) => g.id === goalId);
+    const todayAction = this.getTodayAction(goalId);
+    if (!goal || !todayAction) return false;
+
+    this.state.actions = this.state.actions.filter((a) => a.id !== todayAction.id);
+    goal.points = Math.max(0, (goal.points || 0) - 1);
+    goal.level = Math.floor(goal.points / 10) + 1;
+
+    // Восстанавливаем предыдущую дату последнего положительного действия
+    const prevPos = this.state.actions
+      .filter((a) => a.goal_id === goalId && a.delta > 0)
+      .sort((a, b) => (a.action_date < b.action_date ? 1 : -1))[0];
+    goal.last_action_date = prevPos ? prevPos.action_date : null;
+
+    this._enqueue({ type: "delete", table: "actions", id: todayAction.id });
+    this._enqueue({
+      type: "update",
+      table: "goals",
+      id: goalId,
+      payload: {
+        points: goal.points,
+        last_action_date: goal.last_action_date,
+      },
+    });
+
+    this._saveCache();
+    this.emit();
+    return true;
   }
 
   // ==================== Денежные операции ====================
@@ -440,7 +490,8 @@ class GoalStore {
     goal.current_amount = newBalance;
 
     const today = this.getToday();
-    const shouldAward = goal.award_point_on_deposit !== false;
+    const alreadyGotPointToday = this.hasActionToday(goalId);
+    const shouldAward = goal.award_point_on_deposit !== false && !alreadyGotPointToday;
 
     const entry = {
       id: crypto.randomUUID(),
@@ -474,7 +525,7 @@ class GoalStore {
       const newBadges = this._checkAndAwardBadges();
       this._saveCache();
       this.emit();
-      actionResult = { leveledUp: false, newBadges };
+      actionResult = { leveledUp: false, newBadges, alreadyDoneToday: alreadyGotPointToday };
     }
 
     const reachedTarget =
@@ -482,7 +533,7 @@ class GoalStore {
       prevAmount < Number(goal.target_amount) &&
       newBalance >= Number(goal.target_amount);
 
-    return { entry, reachedTarget, ...actionResult };
+    return { entry, reachedTarget, awardedPoint: shouldAward, ...actionResult };
   }
 
   // Ручная корректировка баланса — очки НЕ начисляются!
