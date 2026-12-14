@@ -1,0 +1,7 @@
+project_id = "hxomqkdtkxregeitjtck"
+
+[functions.telegram-auth]
+verify_jwt = false
+
+[functions.recalculate-points]
+verify_jwt = false

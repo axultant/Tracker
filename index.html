@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Трекер целей</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div id="app" class="app-shell">
+    <!-- Статус-баннер (офлайн / синхронизация / штраф) -->
+    <div id="status-banner" class="status-banner hidden" role="status"></div>
+
+    <!-- Основной скроллируемый контент -->
+    <main id="screen-root" class="screen-root"></main>
+
+    <!-- Резервная панель кнопок (показывается ТОЛЬКО вне Telegram для локального превью) -->
+    <div id="fallback-tg-buttons" class="fallback-tg-buttons hidden"></div>
+
+    <!-- Нижняя навигация (скрывается, когда активна Telegram MainButton) -->
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Навигация">
+      <button type="button" class="nav-btn active" data-tab="home">
+        <span class="nav-icon">🎯</span>
+        <span class="nav-label">Цели</span>
+      </button>
+      <button type="button" class="nav-btn nav-btn-create" id="nav-create-btn" aria-label="Новая цель">
+        <span class="nav-create-circle">＋</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="profile">
+        <span class="nav-icon">🏆</span>
+        <span class="nav-label">Профиль</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Модальное окно Bottom Sheet -->
+  <div id="sheet-backdrop" class="sheet-backdrop hidden" aria-hidden="true">
+    <div id="sheet-panel" class="sheet-panel" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div id="sheet-content" class="sheet-content"></div>
+    </div>
+  </div>
+
+  <!-- Тост-уведомления -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
